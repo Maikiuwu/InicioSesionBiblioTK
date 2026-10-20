@@ -1,7 +1,24 @@
 import pool from "../config/db.js";
 import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
 import "dotenv/config";
+import { destinoDelRol } from "../config/apps.js";
+import {
+  buscarSesion,
+  cerrarSesion,
+  COOKIE_SESION,
+  crearSesion,
+} from "../utils/sesiones.js";
+
+// httpOnly: el JavaScript del front no puede leer la cookie (document.cookie no la muestra)
+const opcionesCookie = {
+  httpOnly: true,
+  secure: false,
+  sameSite: "lax",
+};
+
+/*en produccion
+secure: true,
+  sameSite: "none"*/
 
 export async function Login(req, res) {
   try {
@@ -24,40 +41,22 @@ export async function Login(req, res) {
       });
     }
 
-    const tiempoSesion = recordarme ? "30d" : "1m";
-    const duracionCookie = recordarme
+    const duracionSesion = recordarme
       ? 30 * 24 * 60 * 60 * 1000
-      : 60 * 1000;
+      : 30 * 24 * 60 * 60 * 1000;
 
-    console.log("rol: ", usuario)
-    
-    const token = jwt.sign(
-      {
-        sub: usuario.id,
-        email: usuario.email,
-        rol: usuario.rol,
-      },
-      process.env.JWT_SECRET,
-      {
-        expiresIn: tiempoSesion,
-      }
-    );
-    console.log("Token generado:", token);
+    // El token se guarda (con hash) en la tabla sesiones: la cookie no lleva ni el correo ni el rol
+    const token = await crearSesion(usuario.id, duracionSesion);
 
-    res.cookie("token_acceso", token, {
-      httpOnly: true,
-      secure: false,
-      sameSite: "lax",
-      maxAge: duracionCookie,
+    res.cookie(COOKIE_SESION, token, {
+      ...opcionesCookie,
+      maxAge: duracionSesion,
     });
 
-    /*en produccion
-    secure: true,
-      sameSite: "none"*/
-
-    console.log("Sesión iniciada para el usuario:", usuario.email);
+    // Solo la URL de la app que le toca a la cuenta: el rol no viaja al front
     return res.status(200).json({
       message: "Inicio de sesión exitoso",
+      destino: destinoDelRol(usuario.rol),
     });
   } catch (error) {
     console.error("Error al iniciar sesión:", error);
@@ -68,8 +67,8 @@ export async function Login(req, res) {
   }
 }
 
-export function getCurrentSession(req, res) {
-  const token = req.cookies.token_acceso;
+export async function getCurrentSession(req, res) {
+  const token = req.cookies[COOKIE_SESION];
 
   if (!token) {
     return res.status(401).json({
@@ -78,27 +77,47 @@ export function getCurrentSession(req, res) {
   }
 
   try {
-    const user = jwt.verify(token, process.env.JWT_SECRET);
+    const sesion = await buscarSesion(token);
 
+    if (!sesion) {
+      // Sesión cerrada, vencida o de antes del cambio (JWT): la cookie ya no sirve
+      res.clearCookie(COOKIE_SESION, opcionesCookie);
+
+      return res.status(401).json({
+        message: "La sesión expiró",
+      });
+    }
+
+    // Cada app compara el origen de "destino" con el suyo para saber si la cuenta puede entrar
     return res.status(200).json({
       authenticated: true,
-      user,
+      user: { email: sesion.email },
+      destino: destinoDelRol(sesion.rol),
     });
-  } catch {
-    return res.status(401).json({
-      message: "La sesión expiró",
+  } catch (error) {
+    console.error("Error al consultar la sesión:", error);
+
+    return res.status(500).json({
+      message: "Error interno del servidor",
     });
   }
 }
 
-export function Logout(req, res) {
-  res.clearCookie("token_acceso", {
-    httpOnly: true,
-    secure: false,
-    sameSite: "lax",
-  });
+export async function Logout(req, res) {
+  res.clearCookie(COOKIE_SESION, opcionesCookie);
 
-  return res.status(200).json({
-    message: "Sesión cerrada correctamente",
-  });
+  try {
+    // Se borra la sesión en la BD: aunque alguien haya copiado la cookie, ya no sirve
+    await cerrarSesion(req.cookies[COOKIE_SESION]);
+
+    return res.status(200).json({
+      message: "Sesión cerrada correctamente",
+    });
+  } catch (error) {
+    console.error("Error al cerrar sesión:", error);
+
+    return res.status(500).json({
+      message: "Error interno del servidor",
+    });
+  }
 }
