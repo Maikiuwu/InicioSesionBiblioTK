@@ -4,6 +4,7 @@ Parte del sistema BiblioTK (ver `../CLAUDE.md`). Valida credenciales y gestiona 
 
 - **Puerto:** 3001 (`PORT` en `.env`)
 - **Arranque:** `npm run dev` (`node src/app.js`, sin `--watch`: hay que reiniciarlo tras cada cambio). Solo levanta el servidor si `testConnection()` funciona y `asegurarTablaSesiones()` pudo crear/revisar la tabla `sesiones`.
+- **Docker:** `Dockerfile` (node:24-alpine, solo dependencias de producción, usuario `node`, sin `.env`: la configuración llega por variables de entorno). `APP_*_URL` puede llevar subruta: detrás del gateway, `http://localhost:8080/lector/`. Se orquesta desde `../InfraBiblioTK` (Compose y Kubernetes).
 - **Dependencias clave:** express 5, mysql2, bcrypt, cookie-parser, cors. `jsonwebtoken` sigue en `package.json`, pero ya no se usa.
 - **Variables:** `DB_*`, `ALLOWED_ORIGIN_*` (orígenes de CORS, sin valores por defecto) y, opcionales, `APP_USUARIO_URL`, `APP_ADMIN_URL` y `APP_SUPERADMIN_URL` (la app de cada rol; por defecto `http://localhost:5173`, `5174` y `5175`), `NOTIFICACIONES_URL` (por defecto `http://localhost:3006/NotificacionesBiblioTK`) y `NOTIFICACIONES_CLAVE`. `JWT_SECRET` ya no se usa.
 
@@ -38,4 +39,3 @@ Parte del sistema BiblioTK (ver `../CLAUDE.md`). Valida credenciales y gestiona 
 ## Problemas conocidos
 
 - `recordarme` no cambia la duración: las dos ramas del ternario valen 30 días.
-- `package.json` incluye como dependencias `node` y `biome` (el paquete `biome`, no `@biomejs/biome`); parecen agregadas por error.
