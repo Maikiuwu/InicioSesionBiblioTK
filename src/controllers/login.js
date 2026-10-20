@@ -2,11 +2,13 @@ import pool from "../config/db.js";
 import bcrypt from "bcrypt";
 import "dotenv/config";
 import { destinoDelRol } from "../config/apps.js";
+import { avisarCierreDeSesion } from "../utils/notificaciones.js";
 import {
   buscarSesion,
   cerrarSesion,
   COOKIE_SESION,
   crearSesion,
+  hashToken,
 } from "../utils/sesiones.js";
 
 // httpOnly: el JavaScript del front no puede leer la cookie (document.cookie no la muestra)
@@ -104,11 +106,14 @@ export async function getCurrentSession(req, res) {
 }
 
 export async function Logout(req, res) {
+  const token = req.cookies[COOKIE_SESION];
   res.clearCookie(COOKIE_SESION, opcionesCookie);
 
   try {
     // Se borra la sesión en la BD: aunque alguien haya copiado la cookie, ya no sirve
-    await cerrarSesion(req.cookies[COOKIE_SESION]);
+    await cerrarSesion(token);
+
+    if (typeof token === "string" && token) avisarCierreDeSesion(hashToken(token));
 
     return res.status(200).json({
       message: "Sesión cerrada correctamente",

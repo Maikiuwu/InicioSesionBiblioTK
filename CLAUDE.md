@@ -5,7 +5,7 @@ Parte del sistema BiblioTK (ver `../CLAUDE.md`). Valida credenciales y gestiona 
 - **Puerto:** 3001 (`PORT` en `.env`)
 - **Arranque:** `npm run dev` (`node src/app.js`, sin `--watch`: hay que reiniciarlo tras cada cambio). Solo levanta el servidor si `testConnection()` funciona y `asegurarTablaSesiones()` pudo crear/revisar la tabla `sesiones`.
 - **Dependencias clave:** express 5, mysql2, bcrypt, cookie-parser, cors. `jsonwebtoken` sigue en `package.json`, pero ya no se usa.
-- **Variables:** `DB_*`, `ALLOWED_ORIGIN_*` (orígenes de CORS, sin valores por defecto) y, opcionales, `APP_USUARIO_URL`, `APP_ADMIN_URL` y `APP_SUPERADMIN_URL` (la app de cada rol; por defecto `http://localhost:5173`, `5174` y `5175`). `JWT_SECRET` ya no se usa.
+- **Variables:** `DB_*`, `ALLOWED_ORIGIN_*` (orígenes de CORS, sin valores por defecto) y, opcionales, `APP_USUARIO_URL`, `APP_ADMIN_URL` y `APP_SUPERADMIN_URL` (la app de cada rol; por defecto `http://localhost:5173`, `5174` y `5175`), `NOTIFICACIONES_URL` (por defecto `http://localhost:3006/NotificacionesBiblioTK`) y `NOTIFICACIONES_CLAVE`. `JWT_SECRET` ya no se usa.
 
 ## Estructura
 
@@ -14,6 +14,7 @@ Parte del sistema BiblioTK (ver `../CLAUDE.md`). Valida credenciales y gestiona 
 - `src/config/esquema.js` — `CREATE TABLE IF NOT EXISTS sesiones` al arrancar
 - `src/config/apps.js` — `destinoDelRol(rol)`: URL de inicio de la app de cada rol (`/HomeUser`, `/HomeAdmin`, `/HomeSuperAdmin`)
 - `src/utils/sesiones.js` — `crearSesion`, `buscarSesion`, `cerrarSesion`, `hashToken`
+- `src/utils/notificaciones.js` — `avisarCierreDeSesion(tokenHash)`: al cerrar sesión, NotificacionesBiblioTK corta los sockets abiertos con esa cookie (solo viaja el hash; sin esperar respuesta)
 - `src/router/routerBiblioTK.js`
 - `src/controllers/login.js` — `Login`, `getCurrentSession`, `Logout`
 
@@ -24,7 +25,7 @@ Parte del sistema BiblioTK (ver `../CLAUDE.md`). Valida credenciales y gestiona 
 | GET | `/BiblioTK/healthLogin` | inline | Health check |
 | POST | `/BiblioTK/Login` | `Login` | Body `{ email, contrasena, recordarme }` → crea la sesión, deja la cookie y responde `{ message, destino }` (URL de la app de la cuenta). Credenciales inválidas → 401 |
 | GET | `/BiblioTK/Sesion` | `getCurrentSession` | `{ authenticated: true, user: { email }, destino }` o 401 (si la cookie no corresponde a una sesión viva, además la borra) |
-| POST | `/BiblioTK/Logout` | `Logout` | Borra la cookie **y** la fila de `sesiones` |
+| POST | `/BiblioTK/Logout` | `Logout` | Borra la cookie **y** la fila de `sesiones`, y avisa a NotificacionesBiblioTK para cortar los sockets de esa sesión |
 
 ## Sesión
 
