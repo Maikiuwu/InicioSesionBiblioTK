@@ -11,16 +11,14 @@ import {
   hashToken,
 } from "../utils/sesiones.js";
 
-// httpOnly: el JavaScript del front no puede leer la cookie (document.cookie no la muestra)
+// httpOnly: el JavaScript del front no puede leer la cookie (document.cookie no la muestra).
+// COOKIE_SECURE=true cuando el sitio va por HTTPS (servidor detrás de Cloudflare): el navegador no
+// la manda por HTTP. sameSite "lax" alcanza porque detrás del gateway todo es un solo origen
 const opcionesCookie = {
   httpOnly: true,
-  secure: false,
+  secure: process.env.COOKIE_SECURE === "true",
   sameSite: "lax",
 };
-
-/*en produccion
-secure: true,
-  sameSite: "none"*/
 
 export async function Login(req, res) {
   try {

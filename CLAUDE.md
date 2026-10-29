@@ -6,7 +6,7 @@ Parte del sistema BiblioTK (ver `../CLAUDE.md`). Valida credenciales y gestiona 
 - **Arranque:** `npm run dev` (`node src/app.js`, sin `--watch`: hay que reiniciarlo tras cada cambio). Solo levanta el servidor si `testConnection()` funciona y `asegurarTablaSesiones()` pudo crear/revisar la tabla `sesiones`.
 - **Docker:** `Dockerfile` (node:24-alpine, solo dependencias de producción, usuario `node`, sin `.env`: la configuración llega por variables de entorno). `APP_*_URL` puede llevar subruta: detrás del gateway, `http://localhost:8080/lector/`. Se orquesta desde `../InfraBiblioTK` (Compose y Kubernetes).
 - **Dependencias clave:** express 5, mysql2, bcrypt, cookie-parser, cors. `jsonwebtoken` sigue en `package.json`, pero ya no se usa.
-- **Variables:** `DB_*`, `ALLOWED_ORIGIN_*` (orígenes de CORS, sin valores por defecto) y, opcionales, `APP_USUARIO_URL`, `APP_ADMIN_URL` y `APP_SUPERADMIN_URL` (la app de cada rol; por defecto `http://localhost:5173`, `5174` y `5175`), `NOTIFICACIONES_URL` (por defecto `http://localhost:3006/NotificacionesBiblioTK`) y `NOTIFICACIONES_CLAVE`. `JWT_SECRET` ya no se usa.
+- **Variables:** `DB_*`, `ALLOWED_ORIGIN_*` (orígenes de CORS, sin valores por defecto) y, opcionales, `APP_USUARIO_URL`, `APP_ADMIN_URL` y `APP_SUPERADMIN_URL` (la app de cada rol; por defecto `http://localhost:5173`, `5174` y `5175`), `NOTIFICACIONES_URL` (por defecto `http://localhost:3006/NotificacionesBiblioTK`), `NOTIFICACIONES_CLAVE` y `COOKIE_SECURE` (`true` = cookie solo por HTTPS). `JWT_SECRET` ya no se usa.
 
 ## Estructura
 
@@ -30,7 +30,7 @@ Parte del sistema BiblioTK (ver `../CLAUDE.md`). Valida credenciales y gestiona 
 
 ## Sesión
 
-- **Cookie `token_acceso`:** 32 bytes aleatorios (base64url, 43 caracteres), sin datos adentro. `httpOnly` (el JS del front no la puede leer: `document.cookie` no la muestra), `sameSite: "lax"`, `secure: false` (para producción hay un comentario con `secure: true, sameSite: "none"`). Las herramientas del navegador siempre listan las cookies: lo que importa es que el valor no dice nada y deja de servir al cerrar sesión.
+- **Cookie `token_acceso`:** 32 bytes aleatorios (base64url, 43 caracteres), sin datos adentro. `httpOnly` (el JS del front no la puede leer: `document.cookie` no la muestra), `sameSite: "lax"` (detrás del gateway todo es un solo origen) y `secure` según `COOKIE_SECURE` (`true` en el servidor con HTTPS; por defecto `false`). Las herramientas del navegador siempre listan las cookies: lo que importa es que el valor no dice nada y deja de servir al cerrar sesión.
 - **Tabla `sesiones`:** `usuario_id` → `usuarios` (`ON DELETE CASCADE`), `token_hash` (SHA-256 del valor de la cookie, UNIQUE: una copia de la tabla no sirve como cookie), `creada`, `expira`. Perfil, Materiales y Préstamos buscan ahí la sesión en cada petición (`verificarSesion`) junto con el `email` y el `rol` actuales de `usuarios`. Cada login borra de paso las sesiones vencidas.
 - **El rol no sale del servidor:** ni en la cookie ni en las respuestas. `Login` y `/Sesion` devuelven `destino` y cada app compara ese origen con el suyo para saber si la cuenta puede entrar.
 - **Sin caché:** todas las respuestas llevan `Cache-Control: no-store`. Antes, al volver con "atrás" después de cerrar sesión, Chrome reutilizaba la respuesta vieja de `/Sesion` (200) y la app se mostraba como si la sesión siguiera abierta.
