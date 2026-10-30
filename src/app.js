@@ -3,6 +3,7 @@ import express from 'express';
 import routerBiblioTK from './router/routerBiblioTK.js';
 import { testConnection } from './config/db.js';
 import { asegurarTablaSesiones } from './config/esquema.js';
+import { asegurarSuperadminInicial } from './config/superadminInicial.js';
 import cors from 'cors';
 import cookieParser from "cookie-parser";
 
@@ -40,6 +41,7 @@ async function startServer() {
   try {
     await testConnection();
     await asegurarTablaSesiones();
+    await asegurarSuperadminInicial();
     app.listen(PORT, () => {
       console.log(`Servidor corriendo en el puerto ${PORT}`);
     });

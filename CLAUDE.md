@@ -6,13 +6,14 @@ Parte del sistema BiblioTK (ver `../CLAUDE.md`). Valida credenciales y gestiona 
 - **Arranque:** `npm run dev` (`node src/app.js`, sin `--watch`: hay que reiniciarlo tras cada cambio). Solo levanta el servidor si `testConnection()` funciona y `asegurarTablaSesiones()` pudo crear/revisar la tabla `sesiones`.
 - **Docker:** `Dockerfile` (node:24-alpine, solo dependencias de producción, usuario `node`, sin `.env`: la configuración llega por variables de entorno). `APP_*_URL` puede llevar subruta: detrás del gateway, `http://localhost:8080/lector/`. Se orquesta desde `../InfraBiblioTK` (Compose y Kubernetes).
 - **Dependencias clave:** express 5, mysql2, bcrypt, cookie-parser, cors. `jsonwebtoken` sigue en `package.json`, pero ya no se usa.
-- **Variables:** `DB_*`, `ALLOWED_ORIGIN_*` (orígenes de CORS, sin valores por defecto) y, opcionales, `APP_USUARIO_URL`, `APP_ADMIN_URL` y `APP_SUPERADMIN_URL` (la app de cada rol; por defecto `http://localhost:5173`, `5174` y `5175`), `NOTIFICACIONES_URL` (por defecto `http://localhost:3006/NotificacionesBiblioTK`), `NOTIFICACIONES_CLAVE` y `COOKIE_SECURE` (`true` = cookie solo por HTTPS). `JWT_SECRET` ya no se usa.
+- **Variables:** `DB_*`, `ALLOWED_ORIGIN_*` (orígenes de CORS, sin valores por defecto) y, opcionales, `APP_USUARIO_URL`, `APP_ADMIN_URL` y `APP_SUPERADMIN_URL` (la app de cada rol; por defecto `http://localhost:5173`, `5174` y `5175`), `NOTIFICACIONES_URL` (por defecto `http://localhost:3006/NotificacionesBiblioTK`), `NOTIFICACIONES_CLAVE`, `COOKIE_SECURE` (`true` = cookie solo por HTTPS) y `SUPERADMIN_EMAIL` / `SUPERADMIN_CONTRASENA` / `SUPERADMIN_USUARIO` (superadmin inicial). `JWT_SECRET` ya no se usa.
 
 ## Estructura
 
 - `src/app.js` — express + `cookieParser()` + CORS con `credentials: true` + `Cache-Control: no-store` en todas las respuestas + router en `/BiblioTK`
 - `src/config/db.js` — pool mysql2 y `testConnection()`
 - `src/config/esquema.js` — `CREATE TABLE IF NOT EXISTS sesiones` al arrancar
+- `src/config/superadminInicial.js` — al arrancar, si `SUPERADMIN_EMAIL` y `SUPERADMIN_CONTRASENA` existen y no hay **ningún** superadmin, crea esa cuenta (bcrypt). Si el correo o el usuario ya existen, no la crea ni promueve la existente. Un fallo se registra y no detiene el arranque
 - `src/config/apps.js` — `destinoDelRol(rol)`: URL de inicio de la app de cada rol (`/HomeUser`, `/HomeAdmin`, `/HomeSuperAdmin`)
 - `src/utils/sesiones.js` — `crearSesion`, `buscarSesion`, `cerrarSesion`, `hashToken`
 - `src/utils/notificaciones.js` — `avisarCierreDeSesion(tokenHash)`: al cerrar sesión, NotificacionesBiblioTK corta los sockets abiertos con esa cookie (solo viaja el hash; sin esperar respuesta)
